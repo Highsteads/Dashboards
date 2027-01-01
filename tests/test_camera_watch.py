@@ -118,7 +118,7 @@ def test_never_tried_is_due():
 def test_watched_is_due_every_poll_and_not_before():
     p = _plugin()
     p._cam_watch()[A] = NOW + 10
-    assert not p._camera_due(A, _state(last_try=NOW - 1.0), NOW)
+    assert not p._camera_due(A, _state(last_try=NOW - 0.4), NOW)
     assert p._camera_due(A, _state(last_try=NOW - POLL), NOW)
     assert p._camera_due(A, _state(last_try=NOW - (POLL - 0.4)), NOW), "a pass that wakes a hair early"
 

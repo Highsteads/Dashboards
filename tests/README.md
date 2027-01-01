@@ -384,6 +384,7 @@ Generated from each file's `Description:` header (`ls tests/` is the truth; this
 | `test_stay_on.py` | The things that must stay on, which the pages give no switch |
 | `test_stay_on_page.mjs` | The part of Settings "Must stay on" (3.110.0): what it ticks when |
 | `test_still_conditional_refresh.mjs` | The hub strip and the room tiles added a ?_t= cache-buster to |
+| `test_still_pace.py` | The camera stills keep to every CAMERA_POLL_SECONDS (3.122.1). |
 | `test_streams_health_always.py` | streams.json is the only carrier of _cameraHealth, and it was |
 | `test_sync_pages.py` | _sync_pages_to_public — the startup copy of the bundle's pages |
 | `test_system_health_census.py` | System Health (review 24-09-2026): |

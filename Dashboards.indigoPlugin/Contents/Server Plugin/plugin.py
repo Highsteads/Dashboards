@@ -17,9 +17,9 @@
 #              browser for live tiles, and a small HTTP server on port 8177
 #              for the WebRTC signalling and the bootstrap routes. Tiles that
 #              are not live poll the snapshots.
-# Author:      CliveS & Claude Opus 5.6 (3.122.0, 3.121.2, 3.121.1); Codex GPT-6 (3.121.0); Claude Opus 5.6 (3.120.0, 3.119.2, 3.119.1); Claude Opus 5.6 (3.119.0); Claude Opus 5.6 (3.118.1); Claude Opus 5.6 (3.117.0); Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
+# Author:      CliveS & Claude Opus 5.6 (3.122.1, 3.122.0, 3.121.2, 3.121.1); Codex GPT-6 (3.121.0); Claude Opus 5.6 (3.120.0, 3.119.2, 3.119.1); Claude Opus 5.6 (3.119.0); Claude Opus 5.6 (3.118.1); Claude Opus 5.6 (3.117.0); Claude Opus 5.6 (3.115.0); Claude Opus 5.6 (3.114.0); Claude Opus 5.6 (3.113.0); Claude Opus 5.6 (3.112.0); Claude Opus 5.6 (3.111.2); Claude Opus 5.6 (3.111.1); Claude Opus 5.6 (3.111.0); Claude Opus 5.6 (3.110.3); Claude Opus 5.6 (3.110.2); Claude Opus 5.6 (3.110.1); Claude Opus 5.6 (3.110.0); Claude Opus 5.6 (3.109.4); Claude Opus 5.6 (3.109.3); Claude Opus 5.6 (3.109.2); Claude Opus 5.6 (3.109.1); Claude Opus 5.6 (3.109.0); Claude Opus 5.6 (3.108.3); Claude Opus 5.6 (3.108.2); Claude Opus 5.6 (3.108.1); Claude Opus 5.6 (3.108.0); Claude Opus 5.6 (3.107.2); Claude Opus 5.6 (3.107.1); Claude Opus 5.6 (3.107.0); Claude Fable 5.2 (3.100.0); Claude Opus 5.5 (3.78.0-3.99.0); Claude Sonnet 5.5 (3.77.2); Claude Opus 5.5 (3.77.0); Claude Fable 5.2 (3.76.3-3.76.4); Claude Sonnet 5.5 (3.76.2); Claude Opus 5.5 (3.74.3-3.76.1); Claude Fable 5.2 (3.71.4-3.74.2); Claude Opus 5.5 (3.71.0-3.71.3); Claude Fable 5.2 (3.70.1-3.70.2); Claude Opus 5.5 (3.66.0-3.67.0, 3.70.0); Codex GPT-6 (3.65.0); Claude Opus 5.5 (3.63.0); Codex GPT-6 (3.62.0); Claude Opus 5 (3.17.0-3.20.0, 3.23.0); Claude Opus 5.5 (3.23.1-3.58.0); Claude Sonnet 5.5 (3.58.1); Claude Opus 5.5 (3.58.2); Claude Sonnet 5.5 (3.58.3, 3.59.0-3.59.1); Claude Opus 5.5 (3.59.3, 3.60.0); Claude Fable 5.1 (3.12.0-3.13.0); Claude Sonnet 5 (2.99.2); Claude Fable 5 (2.79.0); Claude Opus 5 (2.80-2.81, 2.84.0)
 # Date:        01-01-2027
-# Version:     3.122.0
+# Version:     3.122.1
 #
 # Version history: docs/changelog.md (what each release does, for users) and
 # `git log` (why, for developers). The per-version engineering notes that sat
@@ -82,7 +82,7 @@ LONGITUDE = secret("LONGITUDE", None)
 # ============================================================
 
 PLUGIN_ID         = "com.clives.indigoplugin.dashboards"
-PLUGIN_VERSION = "3.122.0"
+PLUGIN_VERSION = "3.122.1"
 
 import logging
 from dash_common import (  # noqa: E402
@@ -93,6 +93,7 @@ from dash_common import (  # noqa: E402
     is_garage_door,
     is_not_used,
     _safe_int_list,
+    CAMERA_PASS_CLOSEST_S,
     CAMERA_POLL_SECONDS,
     CHARGER_BOOST_MAX_KWH,
     CHARGER_BOOST_MODES,
@@ -139,7 +140,7 @@ from cameras_mixin import CamerasMixin  # noqa: E402
 from carbon_mixin import CarbonMixin  # noqa: E402
 from config_mixin import ConfigMixin  # noqa: E402
 from doors_mixin import DoorsMixin  # noqa: E402
-from dash_util import as_bool01, is_lock  # noqa: E402
+from dash_util import as_bool01, is_lock, next_wait  # noqa: E402
 from device_list import DeviceListMixin  # noqa: E402
 from energy_feed import TOO_OLD, EnergyFeedMixin, read_ask  # noqa: E402
 from health_mixin import HealthMixin  # noqa: E402
@@ -1220,8 +1221,9 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                                      f"see scripts/README.md in the repo if you want any")
             except Exception:
                 pass
+            due = time.monotonic()
             while True:
-                t0 = time.time()
+                t0, began = time.time(), time.monotonic()
                 if cameras_on:
                     step("camera poll", self._poll_cameras_once)
                 if t0 - last["link"] > 30.0:
@@ -1241,8 +1243,11 @@ class Plugin(CamerasMixin, ConfigMixin, DoorsMixin, PublishMixin, HealthMixin, S
                     # Leaving `last` alone while Script Ticker runs them means
                     # that if it stops, every script is overdue and runs at once.
                     self._tick_companions(step, last, t0)
-                dt = time.time() - t0
-                self.sleep(max(0.1, tick - dt))
+                # Only the stills need a timetable. With no cameras a pass is
+                # every 30 s and the jobs above want MORE than 30 s gone by, so
+                # one that came a hair early would leave them a whole minute.
+                wait, due = next_wait(due if cameras_on else began, began, time.monotonic(), tick, CAMERA_PASS_CLOSEST_S)
+                self.sleep(wait)
         except self.StopThread:
             self._activity("[Cameras] Poller stopped" if cameras_on else "[Poller] stopped")
 

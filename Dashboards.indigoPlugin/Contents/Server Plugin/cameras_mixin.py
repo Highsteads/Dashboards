@@ -41,6 +41,7 @@ from dash_common import (
     CAMERA_POLL_MAX_WORKERS,
     CAMERA_POLL_SECONDS,
     CAMERA_RECHECK_SECONDS,
+    CAMERA_PASS_SLACK_S,
     CAMERA_STATUS_IDLE_SECONDS,
     CAMERA_RETRY_DELAY,
     CAMERA_RETRY_MIN_S,
@@ -1816,14 +1817,17 @@ class CamerasMixin:
         that has just gone shows as offline in about a minute rather than a
         quarter of an hour. Never tried at all: straight away, unless the
         idle check is switched off. The half-second slack lets a pass that
-        wakes a hair early still count as on time."""
+        wakes a hair early still count as on time. A watched camera has more,
+        CAMERA_PASS_SLACK_S: the loop keeps to a timetable
+        (dash_util.next_wait), so the pass after a late one comes early, and a
+        camera must not miss its turn for that."""
         last = st.get("last_try")
         if st.get("due_now"):
             return True
         fails = int(st.get("fail_count", 0) or 0)
         if self._cam_watch().get(host, 0) > now:
-            every = CAMERA_WATCHED_RETRY_SECONDS if fails >= 3 else CAMERA_POLL_SECONDS
-            return last is None or now - last >= every - 0.5
+            every = CAMERA_WATCHED_RETRY_SECONDS - 0.5 if fails >= 3 else CAMERA_POLL_SECONDS - CAMERA_PASS_SLACK_S
+            return last is None or now - last >= every
         if 0 < fails < 3:
             return last is None or now - last >= CAMERA_RECHECK_SECONDS
         idle = self._stills_idle_seconds()
@@ -2306,7 +2310,10 @@ class CamerasMixin:
         (15 s timeout) delays only itself and can never make passes pile up.
         """
         # Publish camera health (and whether go2rtc answered) for the pages.
-        if self._camera_status_due(time.time()):
+        # One time for the whole pass, so that a go2rtc slow to answer below
+        # does not make the next pass look too soon for the cameras.
+        now = time.time()
+        if self._camera_status_due(now):
             self._write_streams_json(self._fetch_go2rtc_streams())
         # (rooms.json is rebuilt on the 30 s sweep, not here — rebuilding and
         # rewriting it every 2 s cost a full folder+device enumeration and a
@@ -2344,7 +2351,6 @@ class CamerasMixin:
             # workers only ever read and mutate an entry that already exists.
             st = self._cam_state.setdefault(host, {"ok_count": 0, "fail_count": 0, "last_log": 0,
                                                     "last_ok": None, "last_failure": None})
-            now = time.time()
             if not self._camera_due(host, st, now):
                 continue                      # nobody is watching, and its check is not due
             with self._cam_inflight_lock:

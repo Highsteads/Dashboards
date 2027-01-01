@@ -9,6 +9,8 @@ Every release, newest first. The three most recent also appear under **What's ne
 [README](https://github.com/Highsteads/Dashboards#whats-new). This page is the whole record.
 Dates are day-month-year.
 
+**3.122.1** (01-Jan-2027) - **Still pictures from the cameras come every 2 seconds again.** That is what the Cameras page says, but they were coming about every two and a half seconds, and every 3 when the Mac was busy. Each wait between pictures ran a little over, and the plugin never made it up. Now it does.
+
 **3.122.0** (01-Jan-2027) - **Change the camera on an alert you already have.** Press **Change** under a rule on the Alerts page and choose another camera for its picture and live link, or **None**. Until now you had to delete the rule and add it again. The choice is red until the plugin has saved it, and goes back with the reason if it could not. It is there on any rule that can send a picture, which is one for a device that turns on, straight away, at any time, with Pushover ticked.
 
 **3.121.2** (29-Dec-2026) - **Fewer camera pushes for one visit.** Alerts that share a live view now send one push every two minutes. It was every twenty seconds, which on its first day sent four in a minute and a half for one person at the door. Somebody who stays is told again after two minutes. Browser and email alerts are as they were.

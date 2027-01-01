@@ -4,8 +4,9 @@
 # Description: Small pure helpers shared by plugin.py and its mixin modules
 #              (v3.30.0), so no mixin has to reach into another for them.
 # Author:      CliveS & Claude Opus 5.6
-# Date:        23-12-2026
-# Version:     1.3 (is_lock: a lock told from every other thing that switches)
+# Date:        01-01-2027
+# Version:     1.4 (next_wait: a loop that keeps to its timetable)
+#              1.3 (is_lock: a lock told from every other thing that switches)
 #              1.2 (stills_idle_minutes: the saved stillsIdleMinutes, clamped)
 #              1.1 (live_pool_size: the saved livePoolSize, clamped)
 
@@ -104,3 +105,18 @@ def stills_idle_minutes(value, default, most):
     if n > most:
         return most, f"stillsIdleMinutes {n} is more than {most}, so {most} is used"
     return n, ""
+
+
+def next_wait(due, began, now, tick, closest, least=0.1):
+    """(how long to wait, when the next pass is due) for a loop with a pass
+    every `tick` seconds. `due` is when this pass was due, `began` when it
+    began, `now` the time now that it is done, all by time.monotonic().
+
+    A wait runs over, by half a second when the plugin is busy with pictures.
+    A loop that waits what is left of its own pass adds that to every pass, and
+    stills meant for every 2 s came every 2.45 (measured, 01-01-2027). Here it
+    comes off the next wait, but no pass begins sooner than `closest` after the
+    one before it. A pass that ran past the next one's time is followed by the
+    next after `least`, and those it missed are not made up."""
+    due = max(due + tick, began + closest, now + least)
+    return due - now, due

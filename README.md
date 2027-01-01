@@ -2,11 +2,11 @@
 
 **Your house on a screen — energy, cameras, heating, every room, and the whole day replayed.**
 
-**Version:** 3.122.0 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
+**Version:** 3.122.1 | **Author:** CliveS & Claude | **Needs:** Indigo 2025.2
 
 **[Read the full guide](https://highsteads.github.io/Dashboards/)** — setting up, a page of notes for every one of the 36 pages, and what to do when something goes wrong.
 
-<img src="https://img.shields.io/badge/version-3.122.0-5856d6" alt="Version 3.122.0">
+<img src="https://img.shields.io/badge/version-3.122.1-5856d6" alt="Version 3.122.1">
 <img src="https://img.shields.io/badge/Indigo-2025.2-2a2a2e" alt="Indigo 2025.2">
 <img src="https://img.shields.io/badge/pages-36-0a84ff" alt="36 pages">
 <img src="https://img.shields.io/badge/licence-MIT-8e8e93" alt="MIT licence">
@@ -97,11 +97,11 @@ Thirty-two pages you use, plus four that hold the whole thing together (Every pa
 
 ## What's new
 
+**3.122.1** (01-Jan-2027) - **Still pictures from the cameras come every 2 seconds again.** That is what the Cameras page says, but they were coming about every two and a half seconds, and every 3 when the Mac was busy. Each wait between pictures ran a little over, and the plugin never made it up. Now it does.
+
 **3.122.0** (01-Jan-2027) - **Change the camera on an alert you already have.** Press **Change** under a rule on the Alerts page and choose another camera for its picture and live link, or **None**. Until now you had to delete the rule and add it again. The choice is red until the plugin has saved it, and goes back with the reason if it could not. It is there on any rule that can send a picture, which is one for a device that turns on, straight away, at any time, with Pushover ticked.
 
 **3.121.2** (29-Dec-2026) - **Fewer camera pushes for one visit.** Alerts that share a live view now send one push every two minutes. It was every twenty seconds, which on its first day sent four in a minute and a half for one person at the door. Somebody who stays is told again after two minutes. Browser and email alerts are as they were.
-
-**3.121.1** (29-Dec-2026) - **Camera alerts, put right after a second reading.** Pushover could not be unticked on an alert with a camera, because the page refused to save it. It can now, and the camera is kept for when you tick Pushover again. **When the Pushover plugin is stopped or refuses an alert** another sensor on that view may send at once, where before it could be kept quiet for twenty seconds as well. **A picture that fails at the first try** is asked for once more, inside the three seconds an alert will wait for it. If there is still none the log says why, once per half hour. A second sighting is worded as the first one was, a test by email no longer has an empty line about a rule, the camera choice shows as soon as the page opens, and the address that camera links open at can be set without recordings. The checks before 3.121.0 tried the plugin and never pressed the ticks on the page, and those presses are now among the tests.
 
 ## Acknowledgements
 

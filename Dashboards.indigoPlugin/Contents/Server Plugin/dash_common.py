@@ -103,6 +103,8 @@ ALERT_STORE_KEYS = ("alertRules", "alertsActive", "alertEmail", "alertRulesRev",
 # list camera. Override with PluginConfig "swapOutHost" if a different cam
 # is better to drop from the live pool.
 CAMERA_POLL_SECONDS  = 2.0                                 # snapshot poll interval per camera (drives all thumbnail tiles, including cameras with live viewers)
+CAMERA_PASS_CLOSEST_S = 0.6                                # a pass that makes up for a late one comes no sooner than this after it
+CAMERA_PASS_SLACK_S  = 1.5                                 # a camera is due this much early, so that such a pass takes its still: the poll less this must be under the line above
 # 3.48.0: stills are taken only while a page is showing them. Each still opens a
 # fresh RTSP session to the camera and waits for a keyframe (go2rtc keeps nothing
 # open between frame.jpeg calls), so ten cameras every 2 s was five camera
