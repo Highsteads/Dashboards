@@ -18,9 +18,12 @@
 #              full-scans the table AND holds a read lock against the SQL
 #              Logger's writes. The old localtime-converted ts filters were
 #              ~168 such scans every 300 s.
-# Author:      CliveS & Claude Sonnet 5.6
-# Date:        22-12-2026 08:00 GMT
-# Version:     1.7
+# Author:      CliveS & Claude Opus 5.6
+# Date:        01-01-2027 18:30 GMT
+# Version:     1.8
+# v1.8 (01-01-2027): every time the page shows is kept to two places and cut,
+#   not rounded to a tenth of a minute, so Nights gives the same minute as the
+#   Day and the Diary. It could be one minute later for the last seconds of one.
 # v1.7 (22-12-2026, Dashboards review): (1) "Up" was the end of the watch or
 #   the moment of the run. The night is now followed past 8am, to noon at the
 #   latest, and ends when the room is left; no Up time is given until it cannot
@@ -60,6 +63,7 @@
 #   ignores, once, instead of silently dropping them.
 
 import json
+import math
 import os
 import sqlite3
 import traceback
@@ -167,6 +171,13 @@ def _clock_change(start_utc, span):
     at = next(m for m in range(int(span) + 1)
               if _offset_min(start_utc + timedelta(minutes=m)) != first)
     return {"changeMin": at, "shiftMin": int(shift)}
+
+
+def _mark(minutes):
+    """A time for the page, in minutes from the window's start: two places,
+    and cut, never rounded up. The page drops the seconds, as the Day and the
+    Diary do. At one place 21:14:58 was 21:15 here and 21:14 there."""
+    return math.floor(minutes * 100) / 100
 
 
 # ---- sql helpers (PK-ranged — never ts-filter this DB) ----------------------
@@ -328,7 +339,7 @@ def _stats(ivs, span, nt):
         return {"firstOn": None, "lastOff": None, "occMin": 0, "occPct": 0,
                 "transitions": nt, "longestHold": 0, "hasData": nt > 0}
     occ = sum(b - a for a, b in ivs)
-    return {"firstOn": round(ivs[0][0], 1), "lastOff": round(ivs[-1][1], 1),
+    return {"firstOn": _mark(ivs[0][0]), "lastOff": _mark(ivs[-1][1]),
             "occMin": round(occ), "occPct": round(occ / span * 100) if span else 0,
             "transitions": nt, "longestHold": round(max(b - a for a, b in ivs)),
             "hasData": True}
@@ -500,13 +511,13 @@ def _sleep_proxy(union_ivs, night_end, data_end, noon):
     wake = sum(1 for k in range(first, last) if st[k][1] < night_end)
     out = sum(st[k + 1][0] - st[k][1] for k in range(first, last))
     longest = max(min(b, counted_to) - a for a, b in union_ivs if a >= settled and a < counted_to)
-    return {"settledMin": round(settled, 1), "upMin": round(end, 1), "upState": state,
+    return {"settledMin": _mark(settled), "upMin": _mark(end), "upState": state,
             "inBedMin": round(counted_to - settled), "outMin": round(out),
             "longestPresenceMin": round(longest), "wakeups": wake}
 
 
 def _r2(pairs):
-    return [[round(a, 1), round(b, 1)] for a, b in pairs]
+    return [[_mark(a), _mark(b)] for a, b in pairs]
 
 
 # ---- build ------------------------------------------------------------------
@@ -607,7 +618,7 @@ def _build_with(con, base):
             occupied = sum(b - a for a, b in union)
             occ = round(occupied)
             dropouts = sorted(
-                [{"startMin": round(a, 1), "endMin": round(b, 1), "mins": round(b - a),
+                [{"startMin": _mark(a), "endMin": _mark(b), "mins": round(b - a),
                   "held": _join([active[i][1] for i in on]),
                   "dropped": _join([active[i][1] for i in range(len(active)) if i not in on])}
                  for a, b, on in amber if (b - a) >= MIN_DROP_MIN],
@@ -616,7 +627,7 @@ def _build_with(con, base):
             last_off = [st["lastOff"] for st in stats.values() if st["lastOff"] is not None]
             night = {
                 "tracks": tracks,
-                "both": {"green": _r2(green), "amber": [[round(a, 1), round(b, 1), w] for a, b, w in amber]},
+                "both": {"green": _r2(green), "amber": [[_mark(a), _mark(b), w] for a, b, w in amber]},
                 "stats": stats,
                 "summary": {"firstSeenMin": min(first_on) if first_on else None,
                             "lastClearMin": max(last_off) if last_off else None,
@@ -632,7 +643,7 @@ def _build_with(con, base):
                 "dropouts": dropouts[:3],
                 "activity": _activity_series(list(histories.values()), start_dt, eff_end, night_min),
                 "live": live,
-                "nowMin": round((now_utc - start_dt).total_seconds() / 60.0, 1) if live else None,
+                "nowMin": _mark((now_utc - start_dt).total_seconds() / 60.0) if live else None,
                 "spanMin": night_min,
             }
             change = _clock_change(start_dt, night_min)
